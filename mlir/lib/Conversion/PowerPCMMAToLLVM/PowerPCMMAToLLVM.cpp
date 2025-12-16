@@ -106,7 +106,36 @@ struct DisassembleAccOpLowering : public ConvertOpToLLVMPattern<DisassembleAccOp
 };
 
 //===----------------------------------------------------------------------===//
-// Lowering for XvF32GerPPOp
+// NEW: Lowering for XvF32GerOp (Non-Accumulating)
+//===----------------------------------------------------------------------===//
+struct XvF32GerOpLowering : public ConvertOpToLLVMPattern<XvF32GerOp> {
+  using ConvertOpToLLVMPattern::ConvertOpToLLVMPattern;
+
+  LogicalResult
+  matchAndRewrite(XvF32GerOp op, OpAdaptor adaptor,
+                  ConversionPatternRewriter &rewriter) const override {
+    auto module = op->getParentOfType<ModuleOp>();
+    auto resultType = getTypeConverter()->convertType(op.getType());
+
+    // Cast inputs to <16 x i8>
+    Value castedLhs = castToByteVector(rewriter, op.getLoc(), adaptor.getLhs());
+    Value castedRhs = castToByteVector(rewriter, op.getLoc(), adaptor.getRhs());
+
+    // Intrinsic signature: (lhs, rhs) -> acc
+    // Unlike GerPP, this does NOT take an existing accumulator input
+    SmallVector<Type, 2> argTypes = {castedLhs.getType(), castedRhs.getType()};
+
+    LLVM::LLVMFuncOp intrinsic = getOrDefineIntrinsic(
+        rewriter, module, "llvm.ppc.mma.xvf32ger", resultType, argTypes);
+
+    rewriter.replaceOpWithNewOp<LLVM::CallOp>(
+        op, intrinsic, ValueRange{castedLhs, castedRhs});
+    return success();
+  }
+};
+
+//===----------------------------------------------------------------------===//
+// Lowering for XvF32GerPPOp (Accumulating)
 //===----------------------------------------------------------------------===//
 struct XvF32GerPPOpLowering : public ConvertOpToLLVMPattern<XvF32GerPPOp> {
   using ConvertOpToLLVMPattern::ConvertOpToLLVMPattern;
@@ -163,8 +192,9 @@ struct ConvertPowerPCMMAToLLVMPass
 
 void mlir::populatePowerPCMMAToLLVMConversionPatterns(
     LLVMTypeConverter &converter, RewritePatternSet &patterns) {
+  // Added XvF32GerOpLowering to the list
   patterns.add<AssembleAccOpLowering, DisassembleAccOpLowering,
-               XvF32GerPPOpLowering>(converter);
+               XvF32GerOpLowering, XvF32GerPPOpLowering>(converter);
 }
 
 std::unique_ptr<Pass> mlir::createConvertPowerPCMMAToLLVMPass() {
