@@ -1757,4 +1757,17 @@ def ConvertLinalgToPowerPCMMAPass : Pass<"convert-linalg-to-powerpc-mma", "func:
   ];
 }
 
+//===----------------------------------------------------------------------===//
+// PowerPCMMAToLLVM
+//===----------------------------------------------------------------------===//
+
+def ConvertPowerPCMMAToLLVMPass : Pass<"convert-powerpc-mma-to-llvm", "ModuleOp"> {
+  let summary = "Convert PowerPC MMA operations to LLVM intrinsics";
+  let description = [{
+    Lowers PowerPC MMA dialect operations to LLVM IR intrinsics.
+  }];
+  let dependentDialects = ["LLVM::LLVMDialect"];
+  let constructor = "mlir::createConvertPowerPCMMAToLLVMPass()";
+}
+
 #endif // MLIR_CONVERSION_PASSES
