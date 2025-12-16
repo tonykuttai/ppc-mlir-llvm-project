@@ -1625,4 +1625,50 @@ def ConvertXeGPUToXeVMPass : Pass<"convert-xegpu-to-xevm"> {
                            "gpu::GPUDialect", "scf::SCFDialect"];
 }
 
+//===----------------------------------------------------------------------===//
+// AffineToLinalg
+//===----------------------------------------------------------------------===//
+
+def ConvertAffineToLinalgPass : Pass<"convert-affine-to-linalg", "func::FuncOp"> {
+  let summary = "Convert Affine loop nests to Linalg operations";
+  let description = [{
+    This pass converts Affine dialect loop nests into Linalg dialect operations.
+    Currently supports:
+    - Matrix multiplication (3-level nested loops) to linalg.matmul
+    
+    The pass recognizes standard computational patterns in affine loop nests
+    and replaces them with corresponding high-level Linalg operations.
+    
+    Example:
+```mlir
+    affine.for %i = 0 to 64 {
+      affine.for %j = 0 to 64 {
+        affine.for %k = 0 to 64 {
+          %a = affine.load %A[%i, %k]
+          %b = affine.load %B[%k, %j]
+          %mul = arith.mulf %a, %b
+          %c = affine.load %C[%i, %j]
+          %sum = arith.addf %c, %mul
+          affine.store %sum, %C[%i, %j]
+        }
+      }
+    }
+```
+    
+    is converted to:
+```mlir
+    linalg.matmul ins(%A, %B : memref<64x64xf32>, memref<64x64xf32>)
+                  outs(%C : memref<64x64xf32>)
+```
+  }];
+  
+  let constructor = "mlir::createConvertAffineToLinalgPass()";
+  let dependentDialects = [
+    "linalg::LinalgDialect",
+    "affine::AffineDialect",
+    "arith::ArithDialect",
+    "memref::MemRefDialect"
+  ];
+}
+
 #endif // MLIR_CONVERSION_PASSES
