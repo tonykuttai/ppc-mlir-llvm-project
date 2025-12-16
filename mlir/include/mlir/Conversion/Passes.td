@@ -1709,4 +1709,52 @@ def LinalgMatmulTilingPass : Pass<"linalg-matmul-tiling", "func::FuncOp"> {
   ];
 }
 
+//===----------------------------------------------------------------------===//
+// LinalgToPowerPCMMA
+//===----------------------------------------------------------------------===//
+
+def ConvertLinalgToPowerPCMMAPass : Pass<"convert-linalg-to-powerpc-mma", "func::FuncOp"> {
+  let summary = "Convert linalg.matmul operations to PowerPC MMA dialect";
+  let description = [{
+    Converts 4x4 linalg.matmul operations to PowerPC MMA dialect operations.
+    
+    This pass recognizes tiled 4x4x4 matrix multiplications and lowers them
+    to PowerPC POWER10 MMA intrinsics using outer product operations.
+    
+    The transformation performs:
+    - Load columns from A and rows from B as vector<4xf32>
+    - Use xvf32ger for first outer product (initialize accumulator)
+    - Use xvf32gerpp for subsequent outer products (accumulate)
+    - Disassemble accumulator to extract result rows
+    - Store results back to memory
+    
+    Example transformation:
+```mlir
+    linalg.matmul ins(%A, %B : memref<4x4xf32>) outs(%C : memref<4x4xf32>)
+```
+    becomes:
+```mlir
+    %a_col0 = vector.load %A[0, 0] : vector<4xf32>
+    %b_row0 = vector.load %B[0, 0] : vector<4xf32>
+    %acc0 = ppc_mma.xvf32ger %a_col0, %b_row0
+    
+    %acc1 = ppc_mma.xvf32gerpp %acc0, %a_col1, %b_row1
+    %acc2 = ppc_mma.xvf32gerpp %acc1, %a_col2, %b_row2
+    %acc3 = ppc_mma.xvf32gerpp %acc2, %a_col3, %b_row3
+    
+    %r0, %r1, %r2, %r3 = ppc_mma.disassemble_acc %acc3
+    vector.store %r0, %C[0, 0]
+    ...
+```
+  }];
+  
+  let constructor = "mlir::createConvertLinalgToPowerPCMMAPass()";
+  let dependentDialects = [
+    "ppc_mma::PowerPCMMADialect",
+    "vector::VectorDialect",
+    "memref::MemRefDialect",
+    "arith::ArithDialect"
+  ];
+}
+
 #endif // MLIR_CONVERSION_PASSES
