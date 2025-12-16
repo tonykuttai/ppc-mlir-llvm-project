@@ -30,6 +30,9 @@ void populateAffineToLinalgConversionPatterns(RewritePatternSet &patterns);
 /// Create a pass to convert Affine operations to Linalg operations.
 std::unique_ptr<Pass> createConvertAffineToLinalgPass();
 
+/// Create a pass to tile linalg.matmul operations for PowerPC MMA.
+std::unique_ptr<Pass> createLinalgMatmulTilingPass();
+
 } // namespace mlir
 
 #endif // MLIR_CONVERSION_AFFINETOLINALG_AFFINETOLINALG_H

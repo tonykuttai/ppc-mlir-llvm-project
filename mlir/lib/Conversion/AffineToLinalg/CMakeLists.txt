@@ -1,5 +1,6 @@
 add_mlir_conversion_library(MLIRAffineToLinalg
   AffineToLinalg.cpp
+  LinalgMatmulTiling.cpp
 
   ADDITIONAL_HEADER_DIRS
   ${MLIR_MAIN_INCLUDE_DIR}/mlir/Conversion/AffineToLinalg
@@ -20,4 +21,5 @@ add_mlir_conversion_library(MLIRAffineToLinalg
   MLIRMemRefDialect
   MLIRPass
   MLIRTransforms
+  MLIRTilingInterface
 )
