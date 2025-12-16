@@ -1,3 +1,4 @@
+add_subdirectory(AffineToLinalg)
 add_subdirectory(AffineToStandard)
 add_subdirectory(AMDGPUToROCDL)
 add_subdirectory(ArithCommon)
