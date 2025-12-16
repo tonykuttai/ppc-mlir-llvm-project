@@ -1664,10 +1664,48 @@ def ConvertAffineToLinalgPass : Pass<"convert-affine-to-linalg", "func::FuncOp">
   
   let constructor = "mlir::createConvertAffineToLinalgPass()";
   let dependentDialects = [
-    "linalg::LinalgDialect",
-    "affine::AffineDialect",
-    "arith::ArithDialect",
-    "memref::MemRefDialect"
+    "mlir::linalg::LinalgDialect",
+    "mlir::affine::AffineDialect",
+    "mlir::arith::ArithDialect",
+    "mlir::memref::MemRefDialect"
+  ];
+}
+
+//===----------------------------------------------------------------------===//
+// LinalgMatmulTiling
+//===----------------------------------------------------------------------===//
+
+def LinalgMatmulTilingPass : Pass<"linalg-matmul-tiling", "func::FuncOp"> {
+  let summary = "Tile linalg.matmul operations for PowerPC MMA";
+  let description = [{
+    Tiles linalg.matmul operations into 4x4x4 blocks to match PowerPC MMA
+    accumulator dimensions. This prepares the operations for lowering to
+    PowerPC MMA intrinsics.
+    
+    Example transformation:
+```mlir
+    linalg.matmul ins(%A, %B : memref<64x64xf32>, memref<64x64xf32>)
+                  outs(%C : memref<64x64xf32>)
+```
+    becomes:
+```mlir
+    scf.for %i = %c0 to %c64 step %c4 {
+      scf.for %j = %c0 to %c64 step %c4 {
+        scf.for %k = %c0 to %c64 step %c4 {
+          linalg.matmul ins(%A_tile, %B_tile : memref<4x4xf32>, memref<4x4xf32>)
+                        outs(%C_tile : memref<4x4xf32>)
+        }
+      }
+    }
+```
+  }];
+  
+  let constructor = "mlir::createLinalgMatmulTilingPass()";
+  let dependentDialects = [
+    "mlir::linalg::LinalgDialect",
+    "mlir::scf::SCFDialect",
+    "mlir::memref::MemRefDialect",
+    "mlir::arith::ArithDialect"
   ];
 }
 
